@@ -8,7 +8,7 @@ pub struct CreateOrderInput {
     pub side: Side,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub enum Side {
     Buy,
     Sell,

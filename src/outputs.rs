@@ -15,5 +15,5 @@ pub struct DeleteOrderResponse {
 pub struct Depth {
     pub bids: Vec<[u32; 2]>,
     pub asks: Vec<[u32; 2]>,
-    pub lastUpdateId: String,
+    pub last_update_id: String,
 }
