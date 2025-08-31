@@ -1,6 +1,7 @@
 use crate::{
     inputs::{CreateOrderInput, DeleteOrder, Side},
     outputs::{CreateOrderResponse, DeleteOrderResponse, Depth},
+    routes::create_order,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -8,11 +9,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 #[derive(Serialize, Deserialize)]
 pub struct OrderBook {
-    bids: HashMap<String, Order>,
-    asks: HashMap<String, Order>,
+    pub pair: String,
+    bids: HashMap<String, Vec<Order>>,
+    asks: HashMap<String, Vec<Order>>,
+    order_id_index: u64,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct Order {
     pub order_id: String,
     pub price: u32,
@@ -23,15 +26,39 @@ pub struct Order {
 
 static ORDER_ID_COUNTER: AtomicU32 = AtomicU32::new(0);
 
-impl Order {
-    pub fn place_order(order_input: CreateOrderInput) -> Order {
-        Order {
-            order_id: format!("{}", ORDER_ID_COUNTER.fetch_add(1, Ordering::SeqCst)),
-            price: order_input.price,
-            quantity: order_input.quantity,
-            user_id: order_input.user_id,
-            side: order_input.side,
+impl OrderBook {
+    pub fn new() -> Self {
+        Self {
+            pair: String::from(""),
+            bids: HashMap::new(),
+            asks: HashMap::new(),
+            order_id_index: 0,
         }
+    }
+
+    pub fn place_order(&mut self, input: CreateOrderInput) -> Order {
+        self.order_id_index += 1;
+
+        let order_id = format!("{}-{}", self.pair, self.order_id_index);
+
+        let order = Order {
+            order_id: order_id,
+            price: input.price,
+            quantity: input.quantity,
+            user_id: input.user_id,
+            side: input.side,
+        };
+
+        let book = match order.side {
+            Side::Buy => &mut self.bids,
+            Side::Sell => &mut self.asks,
+        };
+
+        book.entry(order.price.to_string())
+            .or_insert_with(Vec::new)
+            .push(order.clone());
+
+        order
     }
 
     pub fn delete_order(order_details: DeleteOrder) -> DeleteOrderResponse {
